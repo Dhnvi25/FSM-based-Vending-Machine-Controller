@@ -1,0 +1,94 @@
+module product_fsm (
+    input clk,
+    input reset,
+    input start,
+    input confirm,
+    input payment_ok,
+    input payment_fail,
+
+    input [3:0] qty_A,
+    input [3:0] qty_B,
+    input [3:0] qty_C,
+
+    output reg product_valid,
+    output reg product_unavailable,
+    output reg dispense,
+
+    output reg [7:0] total_price
+);
+
+    // Inventory
+    reg [3:0] stock_A, stock_B, stock_C;
+
+    // State encoding (Verilog style)
+    localparam [2:0]
+        P_IDLE       = 3'b000,
+        P_SELECT     = 3'b001,
+        P_VALIDATE   = 3'b010,
+        P_WAIT_MONEY = 3'b011,
+        P_DISPENSE   = 3'b100,
+        P_RESET      = 3'b101;
+
+    reg [2:0] state, next_state;
+
+    // Sequential logic
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            state   <= P_IDLE;
+            stock_A <= 4'd10;
+            stock_B <= 4'd10;
+            stock_C <= 4'd10;
+        end else begin
+            state <= next_state;
+            if (state == P_DISPENSE) begin
+                stock_A <= stock_A - qty_A;
+                stock_B <= stock_B - qty_B;
+                stock_C <= stock_C - qty_C;
+            end
+        end
+    end
+
+    // Combinational logic
+    always @(*) begin
+        product_valid       = 1'b0;
+        product_unavailable = 1'b0;
+        dispense            = 1'b0;
+        total_price         = 8'd0;
+        next_state          = state;
+
+        case (state)
+            P_IDLE:
+                if (start)
+                    next_state = P_SELECT;
+
+            P_SELECT:
+                if (confirm)
+                    next_state = P_VALIDATE;
+
+            P_VALIDATE: begin
+                if (qty_A > stock_A || qty_B > stock_B || qty_C > stock_C) begin
+                    product_unavailable = 1'b1;
+                    next_state = P_RESET;
+                end else begin
+                    total_price = qty_A*5 + qty_B*10 + qty_C*20;
+                    product_valid = 1'b1;
+                    next_state = P_WAIT_MONEY;
+                end
+            end
+
+            P_WAIT_MONEY:
+                if (payment_ok)
+                    next_state = P_DISPENSE;
+                else if (payment_fail)
+                    next_state = P_RESET;
+
+            P_DISPENSE: begin
+                dispense = 1'b1;
+                next_state = P_RESET;
+            end
+
+            P_RESET:
+                next_state = P_IDLE;
+        endcase
+    end
+endmodule
