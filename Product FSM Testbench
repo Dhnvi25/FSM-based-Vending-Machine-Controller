@@ -1,0 +1,86 @@
+`timescale 1ns / 1ps
+
+module tb_product_fsm;
+
+    reg clk;
+    reg reset;
+    reg start;
+    reg confirm;
+    reg payment_ok;
+    reg payment_fail;
+
+    reg [3:0] qty_A;
+    reg [3:0] qty_B;
+    reg [3:0] qty_C;
+
+    wire product_valid;
+    wire product_unavailable;
+    wire dispense;
+    wire [7:0] total_price;
+
+    // DUT
+    product_fsm uut (
+        .clk(clk),
+        .reset(reset),
+        .start(start),
+        .confirm(confirm),
+        .payment_ok(payment_ok),
+        .payment_fail(payment_fail),
+        .qty_A(qty_A),
+        .qty_B(qty_B),
+        .qty_C(qty_C),
+        .product_valid(product_valid),
+        .product_unavailable(product_unavailable),
+        .dispense(dispense),
+        .total_price(total_price)
+    );
+
+    // Clock generation (10 ns period)
+    always #5 clk = ~clk;
+
+    initial begin
+        // Initialize
+        clk = 0;
+        reset = 1;
+        start = 0;
+        confirm = 0;
+        payment_ok = 0;
+        payment_fail = 0;
+        qty_A = 0;
+        qty_B = 0;
+        qty_C = 0;
+
+        // Apply reset
+        #20 reset = 0;
+
+        // ---- Test Case 1: Valid product selection ----
+        #10 start = 1;
+        #10 start = 0;
+
+        qty_A = 2;   // 2 × 5 = 10
+        qty_B = 1;   // 1 × 10 = 10
+        qty_C = 1;   // 1 × 20 = 20 → Total = 40
+
+        #10 confirm = 1;
+        #10 confirm = 0;
+
+        // Simulate payment success
+        #20 payment_ok = 1;
+        #10 payment_ok = 0;
+
+        // ---- Test Case 2: Insufficient stock ----
+        #50 start = 1;
+        #10 start = 0;
+
+        qty_A = 15;  // More than stock
+        qty_B = 0;
+        qty_C = 0;
+
+        #10 confirm = 1;
+        #10 confirm = 0;
+
+        #50 $stop;
+    end
+
+endmodule
+
