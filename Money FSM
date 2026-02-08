@@ -3,19 +3,13 @@ module money_fsm (
     input reset,
     input start,
     input cancel,
-
     input [7:0] price,
     input [7:0] money_in,
-
     output reg payment_ok,
     output reg payment_fail,
     output reg [7:0] change
 );
 
-    // Timer (assumed 1 count = 1 second)
-    reg [7:0] timer;
-
-    // State encoding
     localparam [2:0]
         M_IDLE          = 3'b000,
         M_COLLECT       = 3'b001,
@@ -26,30 +20,50 @@ module money_fsm (
 
     reg [2:0] state, next_state;
     reg [7:0] money;
+    reg [7:0] paid_amount;
+    reg [7:0] timer;
 
+    // =========================
     // Sequential logic
+    // =========================
     always @(posedge clk or posedge reset) begin
         if (reset) begin
             state <= M_IDLE;
             money <= 8'd0;
+            paid_amount <= 8'd0;
             timer <= 8'd0;
         end else begin
             state <= next_state;
 
-            if (state == M_COLLECT) begin
-                money <= money + money_in;
-                timer <= timer + 1;
-            end else begin
-                timer <= 8'd0;
-            end
+            case (state)
+                M_IDLE: begin
+                    timer <= 8'd0;
+                    if (start) begin
+                        money <= 8'd0;
+                        paid_amount <= 8'd0;
+                    end
+                end
 
-            if (state == M_DONE) begin
-                money <= 8'd0;
-            end
+                M_COLLECT: begin
+                    timer <= timer + 1;
+                    if (money_in != 8'd0)
+                        money <= money + money_in;
+
+                    if (money >= price)
+                        paid_amount <= money; // snapshot only for success path
+                end
+
+                M_DONE: begin
+                    money <= 8'd0;
+                    timer <= 8'd0;
+                end
+            endcase
         end
     end
 
+    // =========================
     // Combinational logic
+    // =========================
     always @(*) begin
         payment_ok   = 1'b0;
         payment_fail = 1'b0;
@@ -66,26 +80,24 @@ module money_fsm (
                     next_state = M_RETURN_FULL;
                 else if (money >= price)
                     next_state = M_CHECK;
-                else
-                    next_state = M_COLLECT;
 
             M_CHECK:
-                if (money < price)
-                    next_state = M_COLLECT;
-                else if (money > price)
+                if (paid_amount > price)
                     next_state = M_RETURN_CHANGE;
                 else
                     next_state = M_DONE;
 
+            // CANCEL / TIMEOUT → NO CHANGE
             M_RETURN_FULL: begin
                 payment_fail = 1'b1;
-                change = money;
+                change = 8'd0;
                 next_state = M_DONE;
             end
 
+            // SUCCESS WITH CHANGE
             M_RETURN_CHANGE: begin
                 payment_ok = 1'b1;
-                change = money - price;
+                change = paid_amount - price;
                 next_state = M_DONE;
             end
 
