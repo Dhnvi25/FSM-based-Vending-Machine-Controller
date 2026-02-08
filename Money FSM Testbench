@@ -1,0 +1,81 @@
+`timescale 1ns / 1ps
+
+module tb_money_fsm;
+
+    reg clk;
+    reg reset;
+    reg start;
+    reg cancel;
+
+    reg [7:0] price;
+    reg [7:0] money_in;
+
+    wire payment_ok;
+    wire payment_fail;
+    wire [7:0] change;
+
+    // DUT
+    money_fsm uut (
+        .clk(clk),
+        .reset(reset),
+        .start(start),
+        .cancel(cancel),
+        .price(price),
+        .money_in(money_in),
+        .payment_ok(payment_ok),
+        .payment_fail(payment_fail),
+        .change(change)
+    );
+
+    // Clock generation
+    always #5 clk = ~clk;
+
+    initial begin
+        // Initialize
+        clk = 0;
+        reset = 1;
+        start = 0;
+        cancel = 0;
+        price = 0;
+        money_in = 0;
+
+        // Reset
+        #20 reset = 0;
+
+        // ---- Test Case 1: Exact payment ----
+        price = 8'd50;
+
+        #10 start = 1;
+        #10 start = 0;
+
+        money_in = 8'd20;
+        #10 money_in = 8'd20;
+        #10 money_in = 8'd10;
+        #10 money_in = 8'd0;
+
+        #50;
+
+        // ---- Test Case 2: Extra payment (change expected) ----
+        #20 start = 1;
+        #10 start = 0;
+
+        price = 8'd40;
+        money_in = 8'd50;
+
+        #20 money_in = 8'd0;
+
+        #50;
+
+        // ---- Test Case 3: Cancel transaction ----
+        #20 start = 1;
+        #10 start = 0;
+
+        price = 8'd30;
+        money_in = 8'd20;
+
+        #20 cancel = 1;
+        #10 cancel = 0;
+
+        #50 $stop;
+    end
+endmodule
