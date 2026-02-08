@@ -1,0 +1,96 @@
+module money_fsm (
+    input clk,
+    input reset,
+    input start,
+    input cancel,
+
+    input [7:0] price,
+    input [7:0] money_in,
+
+    output reg payment_ok,
+    output reg payment_fail,
+    output reg [7:0] change
+);
+
+    // Timer (assumed 1 count = 1 second)
+    reg [7:0] timer;
+
+    // State encoding
+    localparam [2:0]
+        M_IDLE          = 3'b000,
+        M_COLLECT       = 3'b001,
+        M_CHECK         = 3'b010,
+        M_RETURN_FULL   = 3'b011,
+        M_RETURN_CHANGE = 3'b100,
+        M_DONE          = 3'b101;
+
+    reg [2:0] state, next_state;
+    reg [7:0] money;
+
+    // Sequential logic
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            state <= M_IDLE;
+            money <= 8'd0;
+            timer <= 8'd0;
+        end else begin
+            state <= next_state;
+
+            if (state == M_COLLECT) begin
+                money <= money + money_in;
+                timer <= timer + 1;
+            end else begin
+                timer <= 8'd0;
+            end
+
+            if (state == M_DONE) begin
+                money <= 8'd0;
+            end
+        end
+    end
+
+    // Combinational logic
+    always @(*) begin
+        payment_ok   = 1'b0;
+        payment_fail = 1'b0;
+        change       = 8'd0;
+        next_state   = state;
+
+        case (state)
+            M_IDLE:
+                if (start)
+                    next_state = M_COLLECT;
+
+            M_COLLECT:
+                if (cancel || timer >= 8'd180)
+                    next_state = M_RETURN_FULL;
+                else if (money >= price)
+                    next_state = M_CHECK;
+                else
+                    next_state = M_COLLECT;
+
+            M_CHECK:
+                if (money < price)
+                    next_state = M_COLLECT;
+                else if (money > price)
+                    next_state = M_RETURN_CHANGE;
+                else
+                    next_state = M_DONE;
+
+            M_RETURN_FULL: begin
+                payment_fail = 1'b1;
+                change = money;
+                next_state = M_DONE;
+            end
+
+            M_RETURN_CHANGE: begin
+                payment_ok = 1'b1;
+                change = money - price;
+                next_state = M_DONE;
+            end
+
+            M_DONE:
+                next_state = M_IDLE;
+        endcase
+    end
+endmodule
