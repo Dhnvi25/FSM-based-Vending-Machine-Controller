@@ -14,7 +14,7 @@ module product_fsm (
     output reg product_unavailable,
     output reg dispense,
 
-    output [7:0] total_price
+    output [7:0] total_price 
 );
 
     // =============================
