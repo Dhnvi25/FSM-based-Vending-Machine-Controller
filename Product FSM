@@ -23,7 +23,7 @@ module product_fsm (
     reg [3:0] stock_A, stock_B, stock_C;
 
     // =============================
-    // Price register (FIXED)
+    // Price register 
     // =============================
     reg [7:0] price_reg;
     assign total_price = price_reg;
