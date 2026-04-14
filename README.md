@@ -40,7 +40,7 @@ The system is divided into two interacting FSMs and then called through a main f
 1. Define functional requirements
 2. Draw state diagrams for each FSM
 3. Convert diagrams to Mealy state tables
-4. Encode states using D flip-flops
+4. D flip-flops based states
 5. Derive next-state and output equations
 6. Verify correctness and completeness
 
