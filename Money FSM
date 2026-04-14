@@ -23,6 +23,10 @@ module money_fsm (
     reg [7:0] paid_amount;
     reg [7:0] timer;
 
+    // Registered outputs to hold signal values
+    reg payment_ok_reg;
+    reg payment_fail_reg;
+
     // =========================
     // Sequential logic
     // =========================
@@ -32,12 +36,16 @@ module money_fsm (
             money <= 8'd0;
             paid_amount <= 8'd0;
             timer <= 8'd0;
+            payment_ok_reg <= 1'b0;
+            payment_fail_reg <= 1'b0;
         end else begin
             state <= next_state;
 
             case (state)
                 M_IDLE: begin
                     timer <= 8'd0;
+                    payment_ok_reg <= 1'b0;
+                    payment_fail_reg <= 1'b0;
                     if (start) begin
                         money <= 8'd0;
                         paid_amount <= 8'd0;
@@ -53,7 +61,20 @@ module money_fsm (
                         paid_amount <= money; // snapshot only for success path
                 end
 
+                M_CHECK: begin
+                    // Assert success signals in this state
+                    payment_ok_reg <= 1'b1;
+                end
+
+                M_RETURN_FULL: begin
+                    // Assert failure signal in this state
+                    payment_fail_reg <= 1'b1;
+                end
+
                 M_DONE: begin
+                    // Hold payment signals for one more cycle then clear
+                    payment_ok_reg <= 1'b0;
+                    payment_fail_reg <= 1'b0;
                     money <= 8'd0;
                     timer <= 8'd0;
                 end
@@ -65,8 +86,9 @@ module money_fsm (
     // Combinational logic
     // =========================
     always @(*) begin
-        payment_ok   = 1'b0;
-        payment_fail = 1'b0;
+        // Use registered versions as defaults
+        payment_ok   = payment_ok_reg;
+        payment_fail = payment_fail_reg;
         change       = 8'd0;
         next_state   = state;
 
@@ -81,23 +103,15 @@ module money_fsm (
                 else if (money >= price)
                     next_state = M_CHECK;
 
-            M_CHECK:
-                if (paid_amount > price)
-                    next_state = M_RETURN_CHANGE;
-                else
-                    next_state = M_DONE;
-
-            // CANCEL / TIMEOUT → NO CHANGE
-            M_RETURN_FULL: begin
-                payment_fail = 1'b1;
-                change = 8'd0;
+            M_CHECK: begin
+                // Calculate change for exact or excess payment
+                change = paid_amount - price;
                 next_state = M_DONE;
             end
 
-            // SUCCESS WITH CHANGE
-            M_RETURN_CHANGE: begin
-                payment_ok = 1'b1;
-                change = paid_amount - price;
+            // CANCEL / TIMEOUT → NO CHANGE
+            M_RETURN_FULL: begin
+                change = 8'd0;
                 next_state = M_DONE;
             end
 
@@ -105,4 +119,5 @@ module money_fsm (
                 next_state = M_IDLE;
         endcase
     end
+
 endmodule
