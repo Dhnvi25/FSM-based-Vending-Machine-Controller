@@ -1,0 +1,101 @@
+`timescale 1ns/1ps
+
+module main_tb;
+
+    reg clk;
+    reg reset;
+    reg start;
+    reg confirm;
+    reg cancel;
+
+    reg [3:0] qty_A;
+    reg [3:0] qty_B;
+    reg [3:0] qty_C;
+    reg [7:0] money_in;
+
+    wire product_valid;
+    wire product_unavailable;
+    wire dispense;
+    wire payment_ok;
+    wire payment_fail;
+    wire [7:0] total_price;
+    wire [7:0] change;
+
+    // Instantiate DUT
+    main DUT (
+        .clk(clk),
+        .reset(reset),
+        .start(start),
+        .confirm(confirm),
+        .cancel(cancel),
+        .qty_A(qty_A),
+        .qty_B(qty_B),
+        .qty_C(qty_C),
+        .money_in(money_in),
+        .product_valid(product_valid),
+        .product_unavailable(product_unavailable),
+        .dispense(dispense),
+        .payment_ok(payment_ok),
+        .payment_fail(payment_fail),
+        .total_price(total_price),
+        .change(change)
+    );
+
+    // Clock generation (10ns period)
+    always #5 clk = ~clk;
+
+    initial begin
+        clk = 0;
+        reset = 1;
+        start = 0;
+        confirm = 0;
+        cancel = 0;
+        qty_A = 0;
+        qty_B = 0;
+        qty_C = 0;
+        money_in = 0;
+
+        #20;
+        reset = 0;
+
+        // ==================================================
+        // TEST 1 : Exact Payment (2A,1B,3C → 80)
+        // ==================================================
+        #20;
+        start = 1;
+        #10 start = 0;
+        qty_A = 2;
+        qty_B = 1;
+        qty_C = 3;
+
+        #20;
+        confirm = 1;
+        #10 confirm = 0; 
+        #20 money_in = 80;
+        #50 money_in = 0;
+
+        #200;
+
+        // ==================================================
+        // TEST 2 : Excess Payment (1A,3B,2C → 75, pay 100)
+        // ==================================================
+        #50;
+        start = 1;
+        #10 start = 0;
+        qty_A = 1;
+        qty_B = 3;
+        qty_C = 2;
+
+        #20;
+        confirm = 1;
+        #10 confirm = 0; 
+        #20 money_in = 100;
+        #50 money_in = 0;
+
+        #200;
+
+        
+        $stop;
+    end
+
+endmodule
