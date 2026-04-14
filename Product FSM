@@ -14,7 +14,7 @@ module product_fsm (
     output reg product_unavailable,
     output reg dispense,
 
-    output [7:0] total_price 
+    output [7:0] total_price
 );
 
     // =============================
@@ -23,7 +23,7 @@ module product_fsm (
     reg [3:0] stock_A, stock_B, stock_C;
 
     // =============================
-    // Price register 
+    // Price register (FIXED)
     // =============================
     reg [7:0] price_reg;
     assign total_price = price_reg;
